@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Код доступа | Система</title>
+    <style>
+        /* Базовый сброс и настройка полного экрана */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none; /* легкий эффект, чтобы не выделялся текст при кликах */
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0a0f1e 0%, #0c1222 100%);
+            font-family: 'Segoe UI', 'Inter', 'SF Pro Text', system-ui, -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Главный контейнер-карточка, центрируем содержимое */
+        .container {
+            width: 100%;
+            max-width: 680px;
+            margin: 1.5rem;
+            background: rgba(18, 25, 45, 0.65);
+            backdrop-filter: blur(12px);
+            border-radius: 3rem;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
+            padding: 2rem 2rem 2.2rem;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        /* Зона загрузки — изначально видима, плавно исчезает */
+        .loading-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1.8rem;
+            transition: opacity 0.4s cubic-bezier(0.2, 0.9, 0.4, 1.1), visibility 0.4s;
+            will-change: opacity;
+        }
+
+        /* Стили для текста загрузки */
+        .loading-text {
+            color: #b9c7d9;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            font-size: 1.35rem;
+            background: rgba(255,255,240,0.05);
+            padding: 0.4rem 1.2rem;
+            border-radius: 60px;
+            backdrop-filter: blur(4px);
+        }
+
+        /* Анимированный спиннер (тонкий modern) */
+        .spinner {
+            width: 64px;
+            height: 64px;
+            border: 4px solid rgba(114, 137, 218, 0.25);
+            border-top: 4px solid #7289da;
+            border-right: 4px solid rgba(114, 137, 218, 0.6);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            box-shadow: 0 0 6px rgba(114, 137, 218, 0.3);
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Круговой прогресс (опциональная эстетика) — небольшая дуга вокруг, создает стиль */
+        .progress-hint {
+            font-size: 0.85rem;
+            color: #6c7a9e;
+            font-family: monospace;
+            letter-spacing: 1px;
+            margin-top: 0.2rem;
+        }
+
+        /* Зона с результатом (Ваш код) — изначально скрыта, но появляется плавно */
+        .result-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1.2rem;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+            /* задержка на видимость, чтобы не моргало */
+        }
+
+        .result-area.visible {
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.5s ease, visibility 0s linear 0s;
+        }
+
+        /* Стиль заглушки-подписи */
+        .code-label {
+            font-size: 1.1rem;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: 400;
+            color: #9aa9c1;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 0.2rem 1rem;
+            border-radius: 40px;
+            backdrop-filter: blur(2px);
+        }
+
+        /* Главный код: крупный, с эффектом неона и линейной эстетикой */
+        .code-display {
+            font-family: 'Fira Mono', 'JetBrains Mono', 'SF Mono', monospace;
+            font-size: 4.2rem;
+            font-weight: 700;
+            letter-spacing: 6px;
+            background: linear-gradient(135deg, #F0F4FF 0%, #C0D0FF 100%);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            padding: 0.6rem 0;
+            word-break: break-word;
+            transition: all 0.2s;
+        }
+
+        /* Дополнительная рамка-акцент */
+        .code-wrapper {
+            background: rgba(0, 0, 0, 0.35);
+            border-radius: 2rem;
+            padding: 1rem 2rem;
+            display: inline-block;
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(114, 137, 218, 0.4);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Сообщение с описанием (опционально) */
+        .hint-text {
+            font-size: 0.9rem;
+            color: #6e7d9e;
+            margin-top: 0.2rem;
+            font-weight: 400;
+        }
+
+        /* Кнопка ресета (для удобства) — но не обязательна, но пусть будет, деликатная */
+        .reset-btn {
+            margin-top: 1.6rem;
+            background: none;
+            border: 1px solid rgba(157, 176, 225, 0.4);
+            padding: 0.5rem 1.2rem;
+            border-radius: 40px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: #9fb0d0;
+            cursor: pointer;
+            transition: 0.2s;
+            backdrop-filter: blur(5px);
+            background: rgba(25, 35, 55, 0.5);
+            letter-spacing: 0.5px;
+        }
+
+        .reset-btn:hover {
+            background: rgba(114, 137, 218, 0.25);
+            border-color: #7289da;
+            color: #e2ecff;
+            transform: scale(0.97);
+        }
+
+        /* Адаптивность: на маленьких экранах шрифт кода уменьшаем */
+        @media (max-width: 550px) {
+            .container {
+                padding: 1.5rem;
+            }
+            .code-display {
+                font-size: 2.5rem;
+                letter-spacing: 3px;
+            }
+            .code-wrapper {
+                padding: 0.6rem 1.2rem;
+            }
+            .loading-text {
+                font-size: 1.1rem;
+            }
+        }
+
+        /* дополнительная плавная анимация для появления linear по середине */
+        .result-area.visible .code-display {
+            animation: gentleGlow 0.7s ease-out;
+        }
+
+        @keyframes gentleGlow {
+            0% {
+                opacity: 0;
+                letter-spacing: 12px;
+                filter: blur(4px);
+            }
+            40% {
+                opacity: 1;
+                letter-spacing: 6px;
+                filter: blur(0px);
+            }
+            100% {
+                letter-spacing: 6px;
+            }
+        }
+
+        /* background анимированный, но не отвлекающий */
+        .bg-glow {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: -1;
+            background: radial-gradient(circle at 30% 20%, rgba(70, 90, 140, 0.15), transparent 60%);
+        }
+    </style>
+</head>
+<body>
+<div class="bg-glow"></div>
+<div class="container">
+    <!-- Зона загрузки: спиннер + текст "Идёт загрузка" -->
+    <div id="loadingZone" class="loading-area">
+        <div class="spinner"></div>
+        <div class="loading-text">Идёт загрузка</div>
+        <div class="progress-hint">●  подождите 4 секунды  ●</div>
+    </div>
+
+    <!-- Зона результата: "Ваш код:" и сам код "72017A" -->
+    <div id="resultZone" class="result-area">
+        <div class="code-label">Ваш код:</div>
+        <div class="code-wrapper">
+            <div class="code-display" id="dynamicCode">72017A</div>
+        </div>
+        <div class="hint-text">линейный доступ • действителен</div>
+        <button id="resetSimulateBtn" class="reset-btn">⟳ повторить эффект</button>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // Получаем элементы DOM
+        const loadingDiv = document.getElementById('loadingZone');
+        const resultDiv = document.getElementById('resultZone');
+        const resetBtn = document.getElementById('resetSimulateBtn');
+
+        // Флаг для предотвращения многократного запуска таймера при сбросе
+        let activeTimer = null;
+        // Флаг, показывающий, виден ли уже результат (для корректного сброса)
+        let isResultVisible = false;
+
+        // Функция, которая показывает загрузку и скрывает результат
+        function showLoadingState() {
+            // Если таймер активен — сбрасываем его
+            if (activeTimer) {
+                clearTimeout(activeTimer);
+                activeTimer = null;
+            }
+            // Меняем видимость: loadingArea показываем, resultArea скрываем (убираем класс visible)
+            loadingDiv.style.display = 'flex';       // возвращаем блочный/флекс элемент
+            loadingDiv.style.opacity = '1';
+            loadingDiv.style.visibility = 'visible';
+            resultDiv.classList.remove('visible');
+            isResultVisible = false;
+        }
+
+        // Функция перехода к результату (через 4 секунды)
+        function transitionToResult() {
+            if (activeTimer) {
+                clearTimeout(activeTimer);
+                activeTimer = null;
+            }
+            // Плавно скрываем загрузку
+            loadingDiv.style.transition = 'opacity 0.45s cubic-bezier(0.2, 0.9, 0.4, 1.1), visibility 0.45s';
+            loadingDiv.style.opacity = '0';
+            // После завершения opacity скроем элемент полностью, чтобы не занимал место
+            setTimeout(() => {
+                // проверяем, чтобы повторно не скрыть если сброс случился в момент ожидания
+                if (!isResultVisible) {
+                    loadingDiv.style.display = 'none';
+                    loadingDiv.style.visibility = 'hidden';
+                } else {
+                    // если флаг true, значит уже сбросили, выходим
+                    if(isResultVisible === false) loadingDiv.style.display = 'none';
+                }
+            }, 450);
+            
+            // Показываем результат с эффектом
+            resultDiv.classList.add('visible');
+            isResultVisible = true;
+            
+            // Небольшой дополнительный эффект: код уже 72017A гарантированно, но можно убедиться что текст верный
+            const codeSpan = document.getElementById('dynamicCode');
+            if (codeSpan) codeSpan.innerText = '72017A';
+        }
+
+        // Функция, которая запускает полный цикл: скрыть результат, показать загрузку, запустить таймер на 4 сек
+        function startFullCycle() {
+            // Если результат уже показан и таймер не активен, либо надо перезапустить:
+            // Отменяем существующий таймер, чтобы не было двойного срабатывания
+            if (activeTimer) {
+                clearTimeout(activeTimer);
+                activeTimer = null;
+            }
+            // Сбрасываем стили и показываем загрузку (принудительно)
+            // 1) Делаем loadingDiv видимым и включаем display:flex (восстанавливаем)
+            loadingDiv.style.display = 'flex';
+            loadingDiv.style.opacity = '1';
+            loadingDiv.style.visibility = 'visible';
+            // 2) Убираем видимость результата
+            resultDiv.classList.remove('visible');
+            isResultVisible = false;
+            // 3) Убеждаемся, что у loadingDiv корректная прозрачность и стиль
+            loadingDiv.style.transition = 'opacity 0.3s ease, visibility 0.3s';
+            // 4) Ставим таймер ровно на 4 секунды (4000 мс) для перехода к результату
+            activeTimer = setTimeout(() => {
+                // Выполняем переход к результату только если текущее состояние не сброшено другим вызовом
+                // и результат еще не активен
+                if (!isResultVisible) {
+                    transitionToResult();
+                }
+                activeTimer = null;
+            }, 4000);
+        }
+
+        // Инициализация при загрузке страницы: сразу начинаем цикл загрузки (ждем 4 секунды)
+        // Но также надо учесть, что если страница уже готова, и таймер сам запустится.
+        // Для полной гарантии, что изначально загрузка видна, результат скрыт, а через 4с покажется код
+        function initPage() {
+            // Убедимся, что loadingDiv видим, resultArea скрыт
+            loadingDiv.style.display = 'flex';
+            loadingDiv.style.opacity = '1';
+            loadingDiv.style.visibility = 'visible';
+            resultDiv.classList.remove('visible');
+            isResultVisible = false;
+            // Если был активный таймер, сбросим
+            if (activeTimer) {
+                clearTimeout(activeTimer);
+                activeTimer = null;
+            }
+            // Запускаем таймер на 4 секунды
+            activeTimer = setTimeout(() => {
+                if (!isResultVisible) {
+                    transitionToResult();
+                }
+                activeTimer = null;
+            }, 4000);
+        }
+
+        // Обработчик для кнопки "повторить эффект" — полный ресет:
+        // Сброс всех таймеров, возврат в состояние загрузки, через 4 секунды снова показываем код.
+        function resetAndReplay() {
+            // Отменяем любой действующий таймер
+            if (activeTimer) {
+                clearTimeout(activeTimer);
+                activeTimer = null;
+            }
+            // Если результат виден, то убираем его класс visible, делаем загрузку активной
+            if (isResultVisible) {
+                resultDiv.classList.remove('visible');
+                isResultVisible = false;
+            }
+            // Принудительно показываем зону загрузки со сбросом стилей
+            loadingDiv.style.display = 'flex';
+            loadingDiv.style.opacity = '1';
+            loadingDiv.style.visibility = 'visible';
+            // Убираем возможные остаточные transition конфликты
+            loadingDiv.style.transition = 'opacity 0.3s ease, visibility 0.3s';
+            
+            // Небольшой фикс для предотвращения мгновенного показа результата, если вдруг были баги
+            // Запускаем новый таймер строго на 4 секунды
+            activeTimer = setTimeout(() => {
+                if (!isResultVisible) {
+                    transitionToResult();
+                }
+                activeTimer = null;
+            }, 4000);
+        }
+
+        // Навешиваем обработчик на кнопку сброса
+        if (resetBtn) {
+            resetBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                resetAndReplay();
+            });
+        }
+
+        // Запускаем первоначальный сценарий: загрузка -> через 4 секунды код
+        initPage();
+
+        // Дополнительная защита: если пользователь быстро нажимает несколько раз, всё корректно.
+        // Также если нужно повторно перезапустить загрузку после завершения цикла, кнопка позволяет.
+        // Поскольку текст кода жёстко прописан, но на всякий случай проверяем динамически:
+        window.addEventListener('load', function() {
+            // финальная синхронизация: убеждаемся, что код именно 72017A в момент отображения
+            const codeElement = document.getElementById('dynamicCode');
+            if (codeElement && codeElement.innerText !== '72017A') {
+                codeElement.innerText = '72017A';
+            }
+            // При загрузке таймер уже запущен через initPage, но для надежности, если вдруг произошёл сбой,
+            // проверяем: если активный таймер отсутствует и результат не виден, запускаем его заново
+            if (!activeTimer && !isResultVisible && loadingDiv.style.display !== 'none') {
+                activeTimer = setTimeout(() => {
+                    if (!isResultVisible) transitionToResult();
+                    activeTimer = null;
+                }, 4000);
+            }
+        });
+    })();
+</script>
+</body>
+  </html>
